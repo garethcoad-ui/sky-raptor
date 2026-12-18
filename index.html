@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sky Raptor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b1016">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="icon" href="icon-512.png">
+<link href="https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--hud:#7dffb2;--ink:#e9f1f7;--bg:#0b1016;--accent:#ffb000}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.4 Rajdhani,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none}
+#globe{position:fixed;inset:0}
+.cesium-viewer-bottom{opacity:.55;transform:scale(.8);transform-origin:left bottom}
+button{font:inherit;color:inherit;cursor:pointer}
+
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;display:none;color:var(--hud);text-shadow:0 0 4px #000,0 0 2px #000;font-weight:700}
+#hud.on{display:block}
+.tape{position:absolute;top:50%;transform:translateY(-50%);font-size:clamp(18px,3.4vw,28px);text-align:center;min-width:5.5em}
+.tape small{display:block;font-size:.5em;opacity:.8;letter-spacing:.05em}
+#spd{left:calc(12px + env(safe-area-inset-left))}
+#alt{right:calc(70px + env(safe-area-inset-right))}
+#hdg{position:absolute;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:clamp(18px,3vw,26px);text-align:center}
+#hdg small{display:block;font-size:.55em;opacity:.8}
+#reticle{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;opacity:.65}
+#place{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:14px;opacity:.85;white-space:nowrap}
+#warn{position:absolute;top:28%;left:50%;transform:translateX(-50%);font-size:clamp(22px,5vw,40px);color:#ff4d4d;display:none}
+#tiltDot{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));width:64px;height:64px;border:2px solid var(--hud);border-radius:50%;opacity:.6}
+#tiltDot i{position:absolute;width:12px;height:12px;border-radius:50%;background:var(--hud);left:26px;top:26px}
+
+/* Controls */
+#ctl{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));display:none;flex-direction:column;gap:8px}
+#ctl.on{display:flex}
+.btn{min-width:48px;height:44px;padding:0 10px;border-radius:10px;border:1px solid #ffffff40;background:#0b1016b0;backdrop-filter:blur(6px);font-weight:700;font-size:15px}
+.btn:active{background:#ffffff30}
+#thr{position:fixed;right:calc(10px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:52px;height:42vh;border-radius:14px;border:1px solid #ffffff40;background:#0b1016a0;display:none;touch-action:none}
+#thr.on{display:block}
+#thrFill{position:absolute;left:4px;right:4px;bottom:4px;border-radius:10px;background:linear-gradient(#ff7a00,#ffb000);opacity:.85}
+#thrLbl{position:absolute;top:-22px;width:100%;text-align:center;font-size:13px;font-weight:700;color:var(--accent);text-shadow:0 0 3px #000}
+
+/* Menus */
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 30%,#0b101660,#0b1016e8 70%)}
+.screen.on{display:flex}
+.panel{width:min(760px,100%);max-height:100%;overflow:auto;text-align:center}
+h1{font-size:clamp(40px,9vw,72px);line-height:1;margin:0 0 4px;letter-spacing:.02em}
+h1 span{color:var(--accent)}
+.sub{opacity:.85;margin:0 0 18px}
+.places{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0 0 18px}
+.places button{padding:10px;border-radius:10px;border:1px solid #ffffff30;background:#ffffff12;text-align:left;min-height:56px}
+.places button b{display:block;font-size:17px}
+.places button span{font-size:13px;opacity:.75}
+.places button[aria-pressed=true]{border-color:var(--accent);background:#ffb00030}
+.go{font-size:24px;font-weight:700;padding:12px 40px;border-radius:14px;border:0;background:var(--accent);color:#111}
+.help{font-size:14px;opacity:.75;margin-top:14px}
+.opts{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:0 0 14px;font-size:15px}
+.opts label{display:flex;align-items:center;gap:6px}
+.opts input{width:20px;height:20px}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);font-size:22px;z-index:9}
+</style>
+</head>
+<body>
+<div id="loading">Loading the world…</div>
+<div id="globe"></div>
+
+<div id="hud">
+  <div id="hdg">000<small>HDG</small></div>
+  <div id="spd" class="tape">0<small>KNOTS</small></div>
+  <div id="alt" class="tape">0<small>FEET</small></div>
+  <svg id="reticle" viewBox="0 0 46 46" fill="none" stroke="currentColor" stroke-width="2"><circle cx="23" cy="23" r="4"/><path d="M2 23h12M32 23h12M23 2v8"/></svg>
+  <div id="warn">PULL UP</div>
+  <div id="tiltDot"><i></i></div>
+  <div id="place"></div>
+</div>
+
+<div id="ctl">
+  <button class="btn" id="bPause" aria-label="Pause">II</button>
+  <button class="btn" id="bCam" aria-label="Change camera">CAM</button>
+  <button class="btn" id="bWarp" aria-label="Time warp">1×</button>
+  <button class="btn" id="bCal" aria-label="Recenter tilt">CTR</button>
+</div>
+<div id="thr"><div id="thrLbl">THR</div><div id="thrFill"></div></div>
+
+<div class="screen on" id="menu">
+  <div class="panel">
+    <h1>SKY <span>RAPTOR</span></h1>
+    <p class="sub">Fly a fighter jet anywhere on Earth over real satellite imagery.</p>
+    <div class="places" id="places"></div>
+    <div class="opts">
+      <label><input type="checkbox" id="optInv"> Invert pitch</label>
+      <label><input type="checkbox" id="optLbl" checked> Map labels</label>
+    </div>
+    <button class="go" id="bGo">FLY</button>
+    <p class="help">Phone: hold it sideways like a steering wheel. Tilt left/right to bank and turn, tilt the top toward you to climb, away to dive. Slide the bar on the right for throttle. The angle you hold it at when you tap FLY is "level".<br>Computer: arrow keys or WASD to steer, Shift/Ctrl for throttle.</p>
+  </div>
+</div>
+
+<div class="screen" id="pause">
+  <div class="panel">
+    <h1 id="pTitle">PAUSED</h1>
+    <p class="sub" id="pSub"></p>
+    <button class="go" id="bResume">RESUME</button>
+    <p><button class="btn" id="bMenu">Choose another place</button></p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/Cesium.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
